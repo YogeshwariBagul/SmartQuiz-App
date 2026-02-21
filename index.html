@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quiz App</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: darkslateblue;
+            margin: 0;
+            padding: 0;
+        }
+
+        #quiz-container {
+            width: 90%;
+            max-width: 500px;
+            margin: 50px auto;
+            padding: 20px;
+            background: white;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+            border-radius: 10px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 18px;
+            margin: 10px;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            background-color: #007bff;
+            color: white;
+        }
+
+        button:hover {
+            background-color: #0056b3;
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        #options-container button {
+            display: block;
+            width: 100%;
+            margin: 5px 0;
+            background-color: #6c757d;
+        }
+
+        #options-container button:hover {
+            background-color: #5a6268;
+        }
+
+        #progress-container {
+            width: 100%;
+            background: #ddd;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            height: 10px;
+        }
+
+        #progress-bar {
+            height: 100%;
+            width: 0%;
+            background: #007bff;
+            border-radius: 5px;
+            transition: width 0.5s ease-in-out;
+        }
+
+        #timer {
+            font-size: 18px;
+            font-weight: bold;
+            color: red;
+            margin-bottom: 10px;
+        }
+
+        .correct {
+            background-color: #28a745 !important;
+        }
+
+        .incorrect {
+            background-color: #dc3545 !important;
+        }
+
+        .answer-button {
+            background-color: #007bff;
+        }
+
+        .emoji {
+            font-size: 70px;
+            display: block;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="quiz-container">
+        <div id="start-screen">
+            <h1>Welcome to the Quiz!</h1>
+            <button id="start-btn">Start Quiz</button>
+        </div>
+        <div id="quiz-screen" class="hidden">
+            <div id="progress-container">
+                <div id="progress-bar"></div>
+            </div>
+            <h2 id="question-text"></h2>
+            <p id="timer">Time Left: <span id="time-left">10</span>s</p>
+            <div id="options-container"></div>
+            <button id="next-btn" class="hidden">Next</button>
+        </div>
+        <div id="result-screen" class="hidden">
+            <h2><span class="emoji">🎉</span> Quiz Completed!</h2>
+            <p id="score-text"></p>
+            <div id="answer-details"></div>
+            <button id="restart-btn">Play Again</button>
+        </div>
+    </div>
+
+    <script>
+        const questions = [
+            {
+                question: "What is the capital of France?",
+                options: [
+                    { text: "Berlin", isCorrect: false },
+                    { text: "Madrid", isCorrect: false },
+                    { text: "Paris", isCorrect: true },
+                    { text: "Rome", isCorrect: false }
+                ]
+            },
+            {
+                question: "Which planet is known as the Red Planet?",
+                options: [
+                    { text: "Earth", isCorrect: false },
+                    { text: "Mars", isCorrect: true },
+                    { text: "Jupiter", isCorrect: false },
+                    { text: "Saturn", isCorrect: false }
+                ]
+            },
+            {
+                question: "What is the largest ocean on Earth?",
+                options: [
+                    { text: "Atlantic Ocean", isCorrect: false },
+                    { text: "Indian Ocean", isCorrect: false },
+                    { text: "Arctic Ocean", isCorrect: false },
+                    { text: "Pacific Ocean", isCorrect: true }
+                ]
+            },
+            {
+                question: "What is the smallest country in the world?",
+                options: [
+                    { text: "Monaco", isCorrect: false },
+                    { text: "Vatican City", isCorrect: true },
+                    { text: "San Marino", isCorrect: false },
+                    { text: "Nauru", isCorrect: false }
+                ]
+            },
+            {
+                question: "Who wrote the play 'Romeo and Juliet'?",
+                options: [
+                    { text: "Charles Dickens", isCorrect: false },
+                    { text: "William Shakespeare", isCorrect: true },
+                    { text: "J.K. Rowling", isCorrect: false },
+                    { text: "Jane Austen", isCorrect: false }
+                ]
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let timer;
+        let timeLeft = 10;
+        let answers = [];
+
+        // Select DOM elements
+        const startScreen = document.getElementById("start-screen");
+        const quizScreen = document.getElementById("quiz-screen");
+        const resultScreen = document.getElementById("result-screen");
+        const startBtn = document.getElementById("start-btn");
+        const nextBtn = document.getElementById("next-btn");
+        const restartBtn = document.getElementById("restart-btn");
+        const questionText = document.getElementById("question-text");
+        const optionsContainer = document.getElementById("options-container");
+        const scoreText = document.getElementById("score-text");
+        const timeLeftDisplay = document.getElementById("time-left");
+        const progressBar = document.getElementById("progress-bar");
+        const answerDetails = document.getElementById("answer-details");
+
+        // Load sound effects
+        const correctSound = new Audio("https://www.dropbox.com/s/ehdu5ilfh5f96h8/Sololearn%20Correct.mp3?dl=1&raw=1");
+        const incorrectSound = new Audio("https://www.dropbox.com/s/zxbq3favobpexi3/Sololearn%20Wrong.mp3?dl=1&raw=1");
+
+        // Start Quiz
+        startBtn.addEventListener("click", () => {
+            startScreen.classList.add("hidden");
+            quizScreen.classList.remove("hidden");
+            currentQuestionIndex = 0;
+            score = 0;
+            answers = [];
+            showQuestion();
+        });
+
+        // Show Question
+        function showQuestion() {
+            clearInterval(timer);
+            timeLeft = 10;
+            timeLeftDisplay.textContent = timeLeft;
+            nextBtn.classList.add("hidden");
+
+            const question = questions[currentQuestionIndex];
+            questionText.textContent = question.question;
+            optionsContainer.innerHTML = "";
+
+            // Update progress bar
+            progressBar.style.width = ((currentQuestionIndex / questions.length) * 100) + "%";
+
+            question.options.forEach(option => {
+                const button = document.createElement("button");
+                button.textContent = option.text;
+                button.classList.add('answer-button');
+                button.disabled = false; // Enable the button initially
+
+                button.addEventListener("click", () => {
+                    selectAnswer(option, button);
+                });
+
+                optionsContainer.appendChild(button);
+            });
+
+            // Start countdown timer
+            timer = setInterval(() => {
+                timeLeft--;
+                timeLeftDisplay.textContent = timeLeft;
+
+                if (timeLeft <= 0) {
+                    clearInterval(timer);
+                    disableOptions();
+                    autoSkipQuestion();
+                }
+            }, 1000);
+        }
+
+        // Disable Options after Timer Runs Out
+        function disableOptions() {
+            const buttons = optionsContainer.querySelectorAll('button');
+            buttons.forEach(button => {
+                button.disabled = true;
+            });
+        }
+
+        // Select Answer
+        function selectAnswer(option, button) {
+            disableOptions();  // Disable all buttons once an option is selected
+
+            answers.push({
+                question: questions[currentQuestionIndex].question,
+                selectedAnswer: option.text,
+                correctAnswer: questions[currentQuestionIndex].options.find(o => o.isCorrect).text,
+                isCorrect: option.isCorrect
+            });
+
+            if (option.isCorrect) {
+                score++;
+                button.classList.add("correct");
+                correctSound.play();
+            } else {
+                button.classList.add("incorrect");
+                incorrectSound.play();
+            }
+
+            nextBtn.classList.remove("hidden");
+        }
+
+        // Auto Skip Question if Time Runs Out
+        function autoSkipQuestion() {
+            const correctOption = questions[currentQuestionIndex].options.find(o => o.isCorrect);
+            answers.push({
+                question: questions[currentQuestionIndex].question,
+                selectedAnswer: "No answer",
+                correctAnswer: correctOption.text,
+                isCorrect: false
+            });
+            nextBtn.classList.remove("hidden");
+        }
+
+        // Next Question or Show Result
+        nextBtn.addEventListener("click", () => {
+            currentQuestionIndex++;
+            if (currentQuestionIndex < questions.length) {
+                showQuestion();
+            } else {
+                showResult();
+            }
+        });
+
+        // Show Result
+        function showResult() {
+            quizScreen.classList.add("hidden");
+            resultScreen.classList.remove("hidden");
+            scoreText.textContent = `Your Score: ${score} / ${questions.length}`;
+
+            // answers.forEach(answer => {
+            //     const answerDiv = document.createElement("div");
+            //     answerDiv.classList.add('answer-details');
+            //     answerDiv.innerHTML = `
+            //         <p><strong>Question:</strong> ${answer.question}</p>
+            //         <p><strong>Your Answer:</strong> ${answer.selectedAnswer} (${answer.isCorrect ? 'Correct' : 'Incorrect'})</p>
+            //         <p><strong>Correct Answer:</strong> ${answer.correctAnswer}</p>
+            //     `;
+            //     answerDetails.appendChild(answerDiv);
+            // });
+        }
+
+        // Restart Quiz
+        restartBtn.addEventListener("click", () => {
+            resultScreen.classList.add("hidden");
+            startScreen.classList.remove("hidden");
+        });
+    </script>
+</body>
+
+</html>
