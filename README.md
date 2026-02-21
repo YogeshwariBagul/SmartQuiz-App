@@ -25,9 +25,11 @@ The app fetches questions from an external API and displays them with a timer, s
 ---
 
 ## 📂 Project Structure
-
+```
 quiz-app/
 │── index.html
 │── style.css
 │── script.js
 │── README.md
+
+```
